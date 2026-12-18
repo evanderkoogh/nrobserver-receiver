@@ -21,7 +21,7 @@ the trace observer host is a separate setting from the collector host.
 You need Go 1.27 and `openssl`.
 
 ```bash
-go install go.opentelemetry.io/collector/cmd/builder@v0.162.0     # the Collector builder
+go install go.opentelemetry.io/collector/cmd/builder@v0.162.0     # the Collector builder (this exact version)
 scripts/build-collector.sh                                        # writes build/otelcol-nrobserver
 scripts/make-test-cert.sh                                         # a self-signed cert for localhost
 
@@ -68,6 +68,56 @@ run with a valid key has **not** been done.
 The PHP daemon dials the receiver itself and trusts only the system certificate store, so for the self-signed test
 certificate the script sets `SSL_CERT_FILE` to `certs/tls.crt` (checked: without it the daemon cannot connect and no
 spans arrive). With a real certificate on the receiver, nothing needs setting.
+
+## Build your own Collector
+
+The receiver is compiled into a Collector, so it cannot be dropped into an existing binary. Two ways to get one that
+has it.
+
+**1. Use this repo's build** (the quick start). `scripts/build-collector.sh` writes `build/otelcol-nrobserver`
+(about 61 MB, Collector 0.162.0). It contains the `nrobserver` receiver and:
+
+| | |
+|---|---|
+| processors | `batch`, `memory_limiter`, `resource`, `attributes`, `transform` |
+| exporters | `otlp` (gRPC), `otlphttp`, `debug`, `file` |
+
+No connectors, extensions or other receivers. [`examples/collector.yaml`](examples/collector.yaml) uses `memory_limiter`,
+`resource` and `batch`. Add components by editing [`builder-config.yaml`](builder-config.yaml) (one `gomod:` line per
+component, same version) and running the script again. The script needs the Collector builder at exactly v0.162.0 and
+says so if it finds another:
+
+```bash
+go install go.opentelemetry.io/collector/cmd/builder@v0.162.0
+```
+
+**2. Add the receiver to your own builder config.** If you already build a Collector with `ocb`, add this to the
+`receivers:` list of your manifest:
+
+```yaml
+receivers:
+  - gomod: github.com/evanderkoogh/nrobserver-receiver v0.0.0
+    import: github.com/evanderkoogh/nrobserver-receiver
+    name: nrobserverreceiver
+    path: /path/to/a/checkout/of/this/repo      # until it is tagged, point at a checkout
+```
+
+then run `builder --config your-manifest.yaml`. This works: a manifest with the OTLP receiver, `nrobserver`, the batch
+and `tail_sampling` processors and the debug exporter, all at 0.162.0, built into a 57 MB Collector that lists all of
+them. The `import:` and `name:` lines are needed: the module path ends in
+`nrobserver-receiver`, which is not a valid Go package name, so the builder cannot pick one itself.
+
+Version: **match your builder and the other components to 0.162.0**, the version this repo is written and tested
+against. Building it into a newer Collector (the current contrib release is
+0.167) is **untested**: the module compiles against the 0.162 API, and the Collector's component API changes between
+versions.
+
+**Starting from the contrib distribution.** The usual route is the
+[contrib manifest](https://github.com/open-telemetry/opentelemetry-collector-releases/blob/main/distributions/otelcol-contrib/manifest.yaml)
+with the receiver added as above, but this is **untested**. The full manifest has about 250 components, so it needs a
+lot of memory to compile (a 4 CPU machine ran out), and its `obi` component needs a source download step that only the
+releases repository has, so remove that line. Use the manifest for 0.162.0 rather than the latest. A smaller manifest
+that lists only the components you use, as in the example above, builds fine.
 
 ## Point a New Relic agent at it
 

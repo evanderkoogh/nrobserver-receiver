@@ -1,4 +1,4 @@
-# A Collector that takes New Relic Infinite Tracing spans and exports OTLP.
+# A Collector that takes New Relic Infinite Tracing spans, adds a resource attribute, batches, and exports.
 # Build it first: scripts/build-collector.sh   (writes build/otelcol-nrobserver)
 # Run it:         build/otelcol-nrobserver --config examples/collector.yaml
 receivers:
@@ -14,6 +14,17 @@ receivers:
     service_name: unnamed
     transaction_wait: 5s
 
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+  resource:
+    attributes:
+      - key: deployment.environment.name
+        value: example
+        action: upsert
+  batch: {}
+
 exporters:
   debug:
     verbosity: detailed
@@ -26,4 +37,5 @@ service:
   pipelines:
     traces:
       receivers: [nrobserver]
+      processors: [memory_limiter, resource, batch]
       exporters: [debug]

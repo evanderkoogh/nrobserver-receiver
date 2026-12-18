@@ -4,19 +4,28 @@
 # What it needs on the machine: PHP 8.x with the pdo_sqlite and curl extensions, curl, and tar. It downloads the New
 # Relic PHP agent (the same tarball New Relic publishes) and starts its daemon.
 #
-# The agent also needs a New Relic collector to talk to. By default this talks to the real one, so set a real licence
-# key. Spans do NOT go to New Relic: they go to the receiver (the trace observer host). Everything else (metrics,
-# errors, logs) goes to New Relic as usual.
+# The agent needs a New Relic collector to talk to before it sends anything. Spans never go to New Relic: they go to the
+# receiver (the trace observer host). In the real mode everything else (metrics, errors, logs) goes to New Relic as usual.
 #
-#   NEW_RELIC_LICENSE_KEY=<your key> OBSERVER_HOST=127.0.0.1 OBSERVER_PORT=4443 SSL_CERT_FILE=certs/tls.crt \
-#     examples/php/run.sh
+#   examples/php/run.sh                                  # no New Relic account: stand-in collector
+#   NEW_RELIC_LICENSE_KEY=<your key> examples/php/run.sh # your account: real collector, spans to the receiver
+# OBSERVER_HOST and OBSERVER_PORT (default 127.0.0.1:4443) say where the receiver is.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
-# FAKE_COLLECTOR=1 starts examples/php/fake_collector.py and points the agent at it, so the example runs without a New
-# Relic account (and sends nothing to New Relic). Without it the agent talks to the real collector.
-if [ -z "${FAKE_COLLECTOR:-}" ]; then : "${NEW_RELIC_LICENSE_KEY:?set NEW_RELIC_LICENSE_KEY to your New Relic licence key}"; fi
-NEW_RELIC_LICENSE_KEY=${NEW_RELIC_LICENSE_KEY:-0123456789abcdef0123456789abcdef01234567}
+# Two modes, chosen by whether a licence key is set:
+#   NEW_RELIC_LICENSE_KEY set     the agent talks to New Relic's real collector as usual; only its spans go to the receiver.
+#   NEW_RELIC_LICENSE_KEY unset   no New Relic account needed: a stand-in collector (fake_collector.py) answers the agent's
+#                                 handshake, and nothing is sent to New Relic.
+# FAKE_COLLECTOR=1 forces the stand-in even when a key is set.
+if [ -n "${FAKE_COLLECTOR:-}" ] || [ -z "${NEW_RELIC_LICENSE_KEY:-}" ]; then
+  FAKE_COLLECTOR=1
+  NEW_RELIC_LICENSE_KEY=0123456789abcdef0123456789abcdef01234567   # a placeholder; the stand-in accepts any key
+  echo "mode: stand-in New Relic collector (no licence key set); nothing is sent to New Relic"
+else
+  FAKE_COLLECTOR=
+  echo "mode: real New Relic collector (licence key set); only spans go to the receiver"
+fi
 OBSERVER_HOST=${OBSERVER_HOST:-127.0.0.1}
 OBSERVER_PORT=${OBSERVER_PORT:-4443}
 APP_NAME=${APP_NAME:-nrobserver-php-example}

@@ -49,16 +49,21 @@ receiver running as above.
 # the receiver, as in the quick start (certs/ and build/ exist)
 build/otelcol-nrobserver --config /tmp/collector.yaml
 
-# no New Relic account: a stand-in collector answers the agent's handshake and sends nothing anywhere
-FAKE_COLLECTOR=1 examples/php/run.sh
-
-# with a real New Relic account: the agent talks to New Relic as normal; only its spans go to the receiver
-NEW_RELIC_LICENSE_KEY=<your key> examples/php/run.sh
+# in another terminal:
+examples/php/run.sh                                    # no licence key: a stand-in collector, nothing goes to New Relic
+NEW_RELIC_LICENSE_KEY=<your key> examples/php/run.sh   # a licence key: your account; only the spans go to the receiver
 ```
+
+The script picks the mode from whether `NEW_RELIC_LICENSE_KEY` is set and prints which one it chose (`FAKE_COLLECTOR=1`
+forces the stand-in even with a key set). The PHP agent has to complete a handshake with a collector before it sends
+anything, including the spans to the receiver, and it has no offline mode. With no key the script therefore starts
+[`fake_collector.py`](examples/php/fake_collector.py), a small stand-in for **New Relic's** agent collector (not the
+OpenTelemetry Collector): it answers the handshake with the minimum the agent accepts and stores nothing.
 
 In a run with the stand-in collector (one 12 second run, PHP 8.4, agent 12.15.0.45) the Collector printed 186 spans
 under `service.name` `nrobserver-php-example`, with `db.system.name` `sqlite`, `http.response.status_code` 200 and 30
-error spans carrying an `exception` event. The run with a real New Relic licence key has **not** been done.
+error spans carrying an `exception` event. With a licence key the script reaches New Relic's real collector (a made-up key got `401 Authentication failure`), but a
+run with a valid key has **not** been done.
 
 The PHP daemon dials the receiver itself and trusts only the system certificate store, so for the self-signed test
 certificate the script sets `SSL_CERT_FILE` to `certs/tls.crt` (checked: without it the daemon cannot connect and no

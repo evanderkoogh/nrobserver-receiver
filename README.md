@@ -1,0 +1,158 @@
+# nrobserver-receiver
+
+An OpenTelemetry Collector receiver that takes the place of New Relic's Infinite Tracing **trace observer**. A New
+Relic agent (PHP, Python and Go were tested) that has its trace observer host pointed at this receiver streams **every
+span** to it over gRPC, and the receiver hands them to the Collector as OpenTelemetry traces. From there any exporter
+works: OTLP to Honeycomb, a tail sampler such as Refinery, or another backend.
+
+It is a **prototype**. Read [What works and what does not](#what-works-and-what-does-not) before you rely on it.
+
+```
+New Relic agent --(HTTPS, as today)--> New Relic collector   (metrics, errors, logs, transaction events: unchanged)
+       |
+       +--(gRPC, all spans)--> nrobserver receiver --> Collector --> your exporters
+```
+
+Only the **spans** move. The agent keeps talking to New Relic for everything else, exactly as it does now, because
+the trace observer host is a separate setting from the collector host.
+
+## Try it in two minutes (no agent needed)
+
+You need Go 1.27 and `openssl`.
+
+```bash
+go install go.opentelemetry.io/collector/cmd/builder@v0.162.0     # the Collector builder
+scripts/build-collector.sh                                        # writes build/otelcol-nrobserver
+scripts/make-test-cert.sh                                         # a self-signed cert for localhost
+
+# in one terminal: run the Collector (the example config prints every span)
+sed "s|/certs/|$PWD/certs/|; s|0.0.0.0:4443|127.0.0.1:4443|" examples/collector.yaml > /tmp/collector.yaml
+build/otelcol-nrobserver --config /tmp/collector.yaml
+
+# in another: stream recorded agent spans (a Python, a Go and a PHP transaction) to it
+go run ./cmd/smoke 127.0.0.1:4443 certs/tls.crt
+```
+
+The Collector prints three traces, one per agent, with `service.name` `demo-python`, `demo-go` and `demo-php`. The
+spans in `testdata/` were recorded from real agents.
+
+## Point a New Relic agent at it
+
+Set the agent's trace observer host and port to the receiver. Leave everything else as it is.
+
+| Agent | Setting |
+|---|---|
+| PHP | `newrelic.infinite_tracing.trace_observer.host` and `.port` in php.ini (also needs `newrelic.distributed_tracing_enabled=true`) |
+| Python | `infinite_tracing.trace_observer_host` and `_port` in newrelic.ini (needs `pip install newrelic[infinite-tracing]`, the `grpc` package, or the agent silently falls back to normal sampling) |
+| Go | `cfg.InfiniteTracing.TraceObserver.Host` and `.Port` |
+
+The agents dial the observer over **TLS** with the **system certificate store**, so give the receiver a certificate for
+the host name they use that those hosts trust (a real CA, or add yours to the host's trust store; for Go and the PHP
+daemon `SSL_CERT_FILE` works, for Python `GRPC_DEFAULT_SSL_ROOTS_FILE_PATH`). Go skips TLS for the host `localhost`.
+
+With the observer set, the agent builds and sends a span for **every** transaction, not only the ones its own sampler
+would keep, including spans it marked `sampled=false`, and it stops sending spans to New Relic's collector. So New
+Relic itself no longer receives spans from that agent, unless you forward them (below).
+
+## Naming the service
+
+A span from a New Relic agent does not say which application sent it: the application name, host and entity ID travel
+on the agent's separate connection to New Relic, which this receiver never sees. So the application has to name
+itself, with a **custom attribute on the entry span of every transaction**:
+
+```
+service  =  "checkout"
+```
+
+The receiver reads it from the transaction's entry span, gives every span of that process the `service.name`
+`checkout`, and removes the attribute. **At least one tagged entry span per agent run is the minimum**, because the
+receiver remembers the name by the agent's run token; **every transaction is what to ask for**, so the name is known
+from the first request and survives a reconnect or a receiver restart. Every service in a distributed trace must tag
+its own entry span: the attribute names only the service of its own process.
+
+How to set it without editing every route (none of these is a great option; each is a deployment change):
+
+| Agent | How | Tried |
+|---|---|---|
+| Python | wrap the framework's dispatch: [`hooks/nr_service_hook.py`](hooks/nr_service_hook.py) (Flask) | run, Flask only |
+| PHP | php.ini `auto_prepend_file=` [`hooks/nr_service_prepend.php`](hooks/nr_service_prepend.php) | run |
+| Go | one line in the middleware around each route: `txn.AddAttribute("service", "checkout")` | run |
+| Ruby, Node, Java, .NET | the attribute API exists in each | **not tried** |
+
+Both hooks read the name from the agent's own config (`entity.name`, the `app_name`), so it is not typed twice. Until
+the agent has connected that value is empty, so a process's first requests may go out under `service_name`.
+
+## What it produces
+
+Names are OpenTelemetry's only where the values match what native OpenTelemetry instrumentation would produce;
+everything else keeps New Relic's name under a `newrelic.` prefix, so a difference is visible.
+
+| New Relic | OpenTelemetry |
+|---|---|
+| `http.statusCode`, `request.method`, `http.url`, `http.method` | `http.response.status_code`, `http.request.method`, `url.full` |
+| `db.statement`, `db.collection`, `db.operation`, `db.instance` | `db.query.text`, `db.collection.name`, `db.operation.name`, `db.namespace` |
+| database product (`Postgres`, `SQLite`, `MySQL`, ...) | `db.system.name` (`postgresql`, `sqlite`, `mysql`, ...) from an exact table |
+| `error.class`, `error.message` | status `ERROR` and an `exception` event |
+| entry span | kind `SERVER` (the wire has no server kind); `http` and `datastore` spans: `CLIENT` |
+| trace, span and parent ids | as sent; the PHP agent's 16-character trace ids are zero-padded to 32 |
+| span name | **as New Relic names it** (`Function/__main__:work`, `WebTransaction/Uri/index.php`), not `GET /route` |
+| `sampled`, `priority`, `transaction.name`, everything else | `newrelic.<name>` |
+
+## What works and what does not
+
+**Tested** (one short run each, 2026-12-16, against a stand-in for New Relic's collector, not New Relic): the PHP
+12.15, Python 14.4 and Go 3.46 agents, each running a small web app for about 15 seconds (145 spans from PHP,
+240 from Go, 1,591 from Python). Every span arrived, with its parent links intact, under the service its application
+named. `testdata/` holds one recorded transaction per agent (26, 4 and 5 spans); the unit tests and the smoke command
+use those.
+
+**Not tested**
+- Against a real New Relic account, or New Relic's own trace observer. How the real observer answers a bad licence key,
+  or what it requires of a span, is unknown. The receiver answers every message with a `RecordStatus` and never returns
+  `UNIMPLEMENTED` (an agent would then switch its observer off for good).
+- Java, Node, Ruby and .NET agents. They use the same protocol, but none was run.
+- Load. An agent drops spans when its queue fills (about 10,000, or 100,000 for the PHP daemon), so a slow receiver
+  loses spans rather than slowing the application.
+- Forwarding to New Relic as well. Spans that reach this receiver do not reach New Relic, so New Relic's trace views
+  lose them for those services. Metrics, errors and logs are unaffected.
+
+**Limits**
+- One service per agent process (the name is cached per agent run).
+- No host name, entity GUID or New Relic `app_name` on the spans: the agents do not send them on this stream.
+- A run's first spans wait up to `transaction_wait` (5 s) for an entry span, then go out under `service_name`.
+- The agent may need the terms of your New Relic agreement checked: the PHP agent's own documentation describes
+  overriding its collector host as something to do on New Relic support's instruction. The trace observer host is a
+  documented, separate setting.
+
+## Configuration
+
+```yaml
+receivers:
+  nrobserver:
+    endpoint: 0.0.0.0:4443
+    cert_file: /certs/tls.crt
+    key_file: /certs/tls.key
+    service_attribute: service   # the custom attribute that names the service
+    service_name: unnamed        # fallback
+    transaction_wait: 5s         # how long a run's first spans wait for an entry span
+    run_ttl: 1h                  # how long a run's service name is remembered after its last span
+    max_runs: 10000              # bound on remembered runs, least recently used first
+    prefix: newrelic.            # prefix for New Relic fields with no OpenTelemetry equivalent
+```
+
+## Layout
+
+| Path | |
+|---|---|
+| `receiver.go`, `runcache.go`, `config.go`, `factory.go` | the receiver and its per-run service-name cache |
+| `translate.go` | New Relic span to OpenTelemetry span |
+| `internal/nrtrace/` | the trace observer gRPC service, generated from `v1.proto` (copied from `newrelic/go-agent`, Apache-2.0) |
+| `testdata/` | spans recorded from real PHP, Python and Go agents |
+| `cmd/smoke/` | streams the recorded spans to a running receiver |
+| `hooks/` | per-request hooks that name the service |
+
+`go test ./...` runs the unit tests, which use the recorded spans.
+
+## Licence
+
+Apache-2.0. `internal/nrtrace/v1.proto` is copied from New Relic's `go-agent` repository (Apache-2.0).

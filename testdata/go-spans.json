@@ -1,0 +1,112 @@
+[
+ {
+  "trace_id": "81092803b411ff43838f64e838f8c788",
+  "intrinsics": {
+   "parentId": "907115f91fa2fee3",
+   "transactionId": "81092803b411ff43",
+   "priority": 1.4654500484466553,
+   "traceId": "81092803b411ff43838f64e838f8c788",
+   "component": "Postgres",
+   "timestamp": 1797386134552,
+   "type": "Span",
+   "span.kind": "client",
+   "sampled": true,
+   "guid": "bec25cec277f3902",
+   "name": "Datastore/statement/Postgres/users/SELECT",
+   "duration": 0.005316744,
+   "category": "datastore"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "peer.address": "db.local:5432",
+   "db.statement": "SELECT * FROM users WHERE id = $1",
+   "peer.hostname": "db.local",
+   "db.collection": "users",
+   "db.instance": "app"
+  }
+ },
+ {
+  "trace_id": "81092803b411ff43838f64e838f8c788",
+  "intrinsics": {
+   "type": "Span",
+   "priority": 1.4654500484466553,
+   "parentId": "907115f91fa2fee3",
+   "traceId": "81092803b411ff43838f64e838f8c788",
+   "component": "http",
+   "timestamp": 1797386134558,
+   "transactionId": "81092803b411ff43",
+   "span.kind": "client",
+   "sampled": true,
+   "guid": "4835929d38e74f87",
+   "name": "External/127.0.0.1:5002/http/GET",
+   "category": "http",
+   "duration": 0.006070294
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "http.url": "http://127.0.0.1:5002/downstream",
+   "http.method": "GET",
+   "http.statusCode": 200
+  }
+ },
+ {
+  "trace_id": "81092803b411ff43838f64e838f8c788",
+  "intrinsics": {
+   "name": "WebTransaction/Go/GET /work",
+   "type": "Span",
+   "transactionId": "81092803b411ff43",
+   "priority": 1.4654500484466553,
+   "traceId": "81092803b411ff43838f64e838f8c788",
+   "category": "generic",
+   "timestamp": 1797386134552,
+   "nr.entryPoint": true,
+   "guid": "907115f91fa2fee3",
+   "transaction.name": "WebTransaction/Go/GET /work",
+   "duration": 0.011496634,
+   "sampled": true
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "http.statusCode": 200,
+   "code.lineno": 44,
+   "request.headers.host": "127.0.0.1:5002",
+   "request.method": "GET",
+   "httpResponseCode": "200",
+   "code.namespace": "main.main",
+   "code.filepath": "/srv/app/main.go",
+   "request.uri": "/work",
+   "code.function": "func2"
+  }
+ },
+ {
+  "trace_id": "27db6d1befcdb1f78e8d8b57296853e3",
+  "intrinsics": {
+   "category": "generic",
+   "type": "Span",
+   "transactionId": "27db6d1befcdb1f7",
+   "priority": 1.6300253868103027,
+   "traceId": "27db6d1befcdb1f78e8d8b57296853e3",
+   "nr.entryPoint": true,
+   "timestamp": 1797386134564,
+   "sampled": true,
+   "guid": "d2958d37879d719d",
+   "transaction.name": "WebTransaction/Go/GET /boom",
+   "duration": 5.2541e-05,
+   "name": "WebTransaction/Go/GET /boom"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "request.uri": "/boom",
+   "code.lineno": 65,
+   "error.class": "500",
+   "request.headers.host": "127.0.0.1:5002",
+   "request.method": "GET",
+   "error.message": "Internal Server Error",
+   "httpResponseCode": "500",
+   "code.namespace": "main.main",
+   "code.filepath": "/srv/app/main.go",
+   "http.statusCode": 500,
+   "code.function": "func4"
+  }
+ }
+]

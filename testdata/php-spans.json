@@ -1,0 +1,130 @@
+[
+ {
+  "trace_id": "5b947d811f7e2799",
+  "intrinsics": {
+   "traceId": "5b947d811f7e2799",
+   "type": "Span",
+   "priority": 1.5048232427514598,
+   "span.kind": "client",
+   "timestamp": 1797386164884,
+   "guid": "c7894801897a4a12",
+   "name": "Datastore/statement/SQLite/t/create",
+   "component": "SQLite",
+   "parentId": "b57e8b72fd4914d2",
+   "sampled": true,
+   "category": "datastore",
+   "transactionId": "5b947d811f7e2799",
+   "duration": 0.000183
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "peer.address": "unknown:unknown",
+   "db.statement": "create table t (id integer, name text)"
+  }
+ },
+ {
+  "trace_id": "5b947d811f7e2799",
+  "intrinsics": {
+   "traceId": "5b947d811f7e2799",
+   "type": "Span",
+   "priority": 1.5048232427514598,
+   "span.kind": "client",
+   "timestamp": 1797386164884,
+   "guid": "edc7555b7cefa9d1",
+   "name": "Datastore/statement/SQLite/t/select",
+   "component": "SQLite",
+   "parentId": "b57e8b72fd4914d2",
+   "sampled": true,
+   "category": "datastore",
+   "transactionId": "5b947d811f7e2799",
+   "duration": 7e-06
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "peer.address": "unknown:unknown",
+   "db.statement": "select * from t where id = ?"
+  }
+ },
+ {
+  "trace_id": "5b947d811f7e2799",
+  "intrinsics": {
+   "traceId": "5b947d811f7e2799",
+   "type": "Span",
+   "priority": 1.5048232427514598,
+   "span.kind": "client",
+   "timestamp": 1797386164884,
+   "guid": "9ac196a162c9cc14",
+   "name": "External/127.0.0.1/all",
+   "component": "curl",
+   "parentId": "b57e8b72fd4914d2",
+   "sampled": true,
+   "category": "http",
+   "transactionId": "5b947d811f7e2799",
+   "duration": 0.012794
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "http.method": "GET",
+   "http.url": "http://127.0.0.1:5003/downstream",
+   "http.statusCode": 200
+  }
+ },
+ {
+  "trace_id": "5b947d811f7e2799",
+  "intrinsics": {
+   "nr.entryPoint": true,
+   "transaction.name": "WebTransaction/Uri/index.php",
+   "type": "Span",
+   "priority": 1.5048232427514598,
+   "timestamp": 1797386164883,
+   "guid": "b57e8b72fd4914d2",
+   "name": "WebTransaction/Uri/index.php",
+   "traceId": "5b947d811f7e2799",
+   "category": "generic",
+   "sampled": true,
+   "transactionId": "5b947d811f7e2799",
+   "duration": 0.034121
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "response.statusCode": 200,
+   "http.statusCode": 200,
+   "request.uri": "/work",
+   "httpResponseCode": "200",
+   "request.headers.accept": "*/*",
+   "request.method": "GET",
+   "response.headers.contentType": "text/html",
+   "request.headers.host": "localhost:5003"
+  }
+ },
+ {
+  "trace_id": "000d4e7937d8e6e8",
+  "intrinsics": {
+   "nr.entryPoint": true,
+   "transaction.name": "WebTransaction/Uri/index.php",
+   "type": "Span",
+   "priority": 1.1521361485958153,
+   "timestamp": 1797386165276,
+   "guid": "8462751c76d7be7e",
+   "name": "WebTransaction/Uri/index.php",
+   "traceId": "000d4e7937d8e6e8",
+   "category": "generic",
+   "sampled": true,
+   "transactionId": "000d4e7937d8e6e8",
+   "duration": 0.000447
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "error.class": "RuntimeException",
+   "response.statusCode": 200,
+   "http.statusCode": 200,
+   "request.uri": "/boom",
+   "httpResponseCode": "200",
+   "request.headers.accept": "*/*",
+   "request.method": "GET",
+   "response.headers.contentType": "text/html",
+   "error.message": "Uncaught exception 'RuntimeException' with message 'boom' in /srv/app/index.php:25",
+   "request.headers.host": "localhost:5003"
+  }
+ }
+]

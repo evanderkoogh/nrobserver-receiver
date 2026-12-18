@@ -1,0 +1,29 @@
+# A Collector that takes New Relic Infinite Tracing spans and exports OTLP.
+# Build it first: scripts/build-collector.sh   (writes build/otelcol-nrobserver)
+# Run it:         build/otelcol-nrobserver --config examples/collector.yaml
+receivers:
+  nrobserver:
+    endpoint: 0.0.0.0:4443
+    # The agents dial the observer over TLS and trust the system certificate store (or the roots you configure for
+    # them, see the README). Give the receiver a certificate for the host name the agents will use.
+    cert_file: /certs/tls.crt
+    key_file: /certs/tls.key
+    # The custom attribute the application sets on every transaction to name its service (see the README).
+    service_attribute: service
+    # Used for a transaction whose run has not named itself yet, after transaction_wait.
+    service_name: unnamed
+    transaction_wait: 5s
+
+exporters:
+  debug:
+    verbosity: detailed
+  # otlphttp:
+  #   endpoint: https://api.honeycomb.io
+  #   headers:
+  #     x-honeycomb-team: ${env:HONEYCOMB_API_KEY}
+
+service:
+  pipelines:
+    traces:
+      receivers: [nrobserver]
+      exporters: [debug]

@@ -1,0 +1,612 @@
+[
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "nr.entryPoint": true,
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "transaction.name": "WebTransaction/Function/__main__:work",
+   "name": "Function/__main__:work",
+   "timestamp": 1797386107557,
+   "duration": 0.04132390022277832,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "guid": "e45ee3f4ebaa28ff",
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "request.uri": "/work",
+   "request.method": "GET",
+   "code.lineno": 1479,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py",
+   "response.status": "200",
+   "code.namespace": "flask.app.Flask",
+   "response.headers.contentLength": 2,
+   "code.function": "wsgi_app",
+   "request.headers.userAgent": "python-requests/2.34.2",
+   "response.headers.contentType": "text/html; charset=utf-8",
+   "request.headers.host": "127.0.0.1:5001",
+   "http.statusCode": 200,
+   "request.headers.accept": "*/*"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "e45ee3f4ebaa28ff",
+   "name": "string_value: \"Python/WSGI/Application\"\n",
+   "guid": "5781a627c1606514",
+   "duration": 0.040598154067993164,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107558,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {}
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "5781a627c1606514",
+   "name": "string_value: \"Function/flask.app:Flask.wsgi_app\"\n",
+   "guid": "38c44175daecf386",
+   "duration": 0.04056668281555176,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107558,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "wsgi_app",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1479,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "38c44175daecf386",
+   "name": "string_value: \"Function/flask.app:Flask.preprocess_request\"\n",
+   "guid": "dcf3f1f7035c0290",
+   "duration": 4.172325134277344e-05,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107558,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "preprocess_request",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1271,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "38c44175daecf386",
+   "name": "string_value: \"Function/__main__:work\"\n",
+   "guid": "4d6131f0e5aad372",
+   "duration": 0.03880620002746582,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107559,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "work",
+   "code.namespace": "__main__",
+   "code.lineno": 12,
+   "code.filepath": "/srv/app/app.py"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "string_value: \"datastore\"\n",
+   "transactionId": "d657fadafe56ab4c",
+   "component": "SQLite",
+   "parentId": "4d6131f0e5aad372",
+   "name": "Datastore/statement/SQLite/t/select",
+   "span.kind": "client",
+   "guid": "12955b0b9dfdc1f7",
+   "duration": 0.00021767616271972656,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107561,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "server.address": "app-host.local",
+   "code.namespace": "sqlite3.Connection",
+   "db.system": "SQLite",
+   "code.filepath": "<builtin>",
+   "peer.hostname": "app-host.local",
+   "db.statement": "select * from t where id = ?",
+   "peer.address": "app-host.local:Unknown",
+   "code.function": "execute",
+   "db.collection": "t",
+   "db.operation": "select",
+   "db.instance": ":memory:"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "string_value: \"http\"\n",
+   "transactionId": "d657fadafe56ab4c",
+   "component": "requests",
+   "parentId": "4d6131f0e5aad372",
+   "name": "External/127.0.0.1:5001/requests/",
+   "span.kind": "client",
+   "guid": "dec2cebd8c76cbf6",
+   "duration": 0.016063690185546875,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107562,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "request",
+   "code.namespace": "requests.api",
+   "http.statusCode": 200,
+   "code.filepath": "/venv/lib/python3.13/site-packages/requests/api.py",
+   "code.lineno": 24,
+   "http.url": "http://127.0.0.1:5001/downstream"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "38c44175daecf386",
+   "name": "string_value: \"Function/flask.app:Flask.process_response\"\n",
+   "guid": "316685a125441546",
+   "duration": 5.53131103515625e-05,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107598,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "process_response",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1298,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "38c44175daecf386",
+   "name": "string_value: \"Function/flask.app:Flask.do_teardown_request\"\n",
+   "guid": "f4d3af62b1ef6d88",
+   "duration": 1.811981201171875e-05,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107598,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "do_teardown_request",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1326,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "38c44175daecf386",
+   "name": "string_value: \"Function/flask.app:Flask.do_teardown_appcontext\"\n",
+   "guid": "02d442a2957cdbb7",
+   "duration": 1.3113021850585938e-05,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107598,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "do_teardown_appcontext",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1360,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "e45ee3f4ebaa28ff",
+   "name": "string_value: \"Python/WSGI/Response\"\n",
+   "guid": "e152b1bedcff5ac0",
+   "duration": 0.00032901763916015625,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107598,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {}
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "e45ee3f4ebaa28ff",
+   "name": "string_value: \"Python/WSGI/Finalize\"\n",
+   "guid": "e5bed21a08c91ece",
+   "duration": 6.604194641113281e-05,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107599,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {}
+ },
+ {
+  "trace_id": "d657fadafe56ab4cf84e2fd076d79c64",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "d657fadafe56ab4c",
+   "parentId": "e5bed21a08c91ece",
+   "name": "string_value: \"Function/werkzeug.wsgi:ClosingIterator.close\"\n",
+   "guid": "240f4e57ec8dfe15",
+   "duration": 1.1920928955078125e-05,
+   "priority": 2.110049,
+   "traceId": "d657fadafe56ab4cf84e2fd076d79c64",
+   "timestamp": 1797386107599,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "close",
+   "code.namespace": "werkzeug.wsgi.ClosingIterator",
+   "code.lineno": 274,
+   "code.filepath": "/venv/lib/python3.13/site-packages/werkzeug/wsgi.py"
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "nr.entryPoint": true,
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "transaction.name": "WebTransaction/Function/__main__:boom",
+   "name": "Function/__main__:boom",
+   "timestamp": 1797386107603,
+   "duration": 0.004354238510131836,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "guid": "a081326283c13824",
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "request.uri": "/boom",
+   "request.method": "GET",
+   "code.lineno": 1479,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py",
+   "response.status": "500",
+   "code.namespace": "flask.app.Flask",
+   "response.headers.contentLength": 265,
+   "code.function": "wsgi_app",
+   "request.headers.userAgent": "python-requests/2.34.2",
+   "response.headers.contentType": "text/html; charset=utf-8",
+   "request.headers.host": "127.0.0.1:5001",
+   "http.statusCode": 500,
+   "request.headers.accept": "*/*"
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "a081326283c13824",
+   "name": "string_value: \"Python/WSGI/Application\"\n",
+   "guid": "a23d1b1b0a70be4b",
+   "duration": 0.0037789344787597656,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107603,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {}
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "a23d1b1b0a70be4b",
+   "name": "string_value: \"Function/flask.app:Flask.wsgi_app\"\n",
+   "guid": "e4aefe3ff273981d",
+   "duration": 0.0037560462951660156,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107603,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "wsgi_app",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1479,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py",
+   "error.class": "builtins:ValueError",
+   "error.message": "boom",
+   "error.expected": false
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "e4aefe3ff273981d",
+   "name": "string_value: \"Function/flask.app:Flask.preprocess_request\"\n",
+   "guid": "f4f69e85e2337b2d",
+   "duration": 2.1696090698242188e-05,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107603,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "preprocess_request",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1271,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "e4aefe3ff273981d",
+   "name": "string_value: \"Function/__main__:boom\"\n",
+   "guid": "d13e3058869e388f",
+   "duration": 2.1219253540039062e-05,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107603,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "boom",
+   "code.namespace": "__main__",
+   "code.lineno": 25,
+   "code.filepath": "/srv/app/app.py",
+   "error.class": "builtins:ValueError",
+   "error.message": "boom",
+   "error.expected": false
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "e4aefe3ff273981d",
+   "name": "string_value: \"Function/flask.app:Flask.handle_user_exception\"\n",
+   "guid": "395cdbe30453bc18",
+   "duration": 3.4809112548828125e-05,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107603,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "handle_user_exception",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 779,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py",
+   "error.class": "builtins:ValueError",
+   "error.message": "boom",
+   "error.expected": false
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "e4aefe3ff273981d",
+   "name": "string_value: \"Function/flask.app:Flask.handle_exception\"\n",
+   "guid": "701716d185a04bf3",
+   "duration": 0.0029926300048828125,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107604,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "handle_exception",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 811,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "701716d185a04bf3",
+   "name": "string_value: \"Function/flask.app:Flask.process_response\"\n",
+   "guid": "42805baf278960aa",
+   "duration": 3.0994415283203125e-05,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107606,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "process_response",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1298,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "e4aefe3ff273981d",
+   "name": "string_value: \"Function/flask.app:Flask.do_teardown_request\"\n",
+   "guid": "527c43b85858df19",
+   "duration": 1.6689300537109375e-05,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107607,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "do_teardown_request",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1326,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "e4aefe3ff273981d",
+   "name": "string_value: \"Function/flask.app:Flask.do_teardown_appcontext\"\n",
+   "guid": "3bd1feec63f6f4f8",
+   "duration": 1.0728836059570312e-05,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107607,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "do_teardown_appcontext",
+   "code.namespace": "flask.app.Flask",
+   "code.lineno": 1360,
+   "code.filepath": "/venv/lib/python3.13/site-packages/flask/app.py"
+  }
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "a081326283c13824",
+   "name": "string_value: \"Python/WSGI/Response\"\n",
+   "guid": "5f52e736375be04f",
+   "duration": 0.0003724098205566406,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107607,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {}
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "a081326283c13824",
+   "name": "string_value: \"Python/WSGI/Finalize\"\n",
+   "guid": "d46aa21c7cd8fc4c",
+   "duration": 5.626678466796875e-05,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107607,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {}
+ },
+ {
+  "trace_id": "94fe6163bc1f2d6acdd98c7ca3765524",
+  "intrinsics": {
+   "sampled": true,
+   "category": "generic",
+   "transactionId": "94fe6163bc1f2d6a",
+   "parentId": "d46aa21c7cd8fc4c",
+   "name": "string_value: \"Function/werkzeug.wsgi:ClosingIterator.close\"\n",
+   "guid": "3a97ed2ecd9c8d83",
+   "duration": 1.3589859008789062e-05,
+   "priority": 2.482456,
+   "traceId": "94fe6163bc1f2d6acdd98c7ca3765524",
+   "timestamp": 1797386107607,
+   "type": "Span"
+  },
+  "user_attributes": {},
+  "agent_attributes": {
+   "code.function": "close",
+   "code.namespace": "werkzeug.wsgi.ClosingIterator",
+   "code.lineno": 274,
+   "code.filepath": "/venv/lib/python3.13/site-packages/werkzeug/wsgi.py"
+  }
+ }
+]

@@ -1,0 +1,15 @@
+# ocb config for a Collector with the nrobserver receiver. Build: scripts/build-collector.sh
+dist:
+  name: otelcol-nrobserver
+  description: "Collector with the nrobserver receiver (New Relic trace observer)"
+  output_path: ./build
+  version: 0.162.0
+receivers:
+  - gomod: github.com/evanderkoogh/nrobserver-receiver v0.0.0
+    import: github.com/evanderkoogh/nrobserver-receiver
+    name: nrobserverreceiver
+    path: .
+exporters:
+  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.162.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.162.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/fileexporter v0.162.0

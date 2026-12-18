@@ -1,4 +1,4 @@
-# A Collector that takes New Relic Infinite Tracing spans, adds a resource attribute, batches, and exports.
+# A Collector that takes New Relic Infinite Tracing spans, adds a resource attribute and exports.
 # Build it first: scripts/build-collector.sh   (writes build/otelcol-nrobserver)
 # Run it:         build/otelcol-nrobserver --config examples/collector.yaml
 receivers:
@@ -23,7 +23,6 @@ processors:
       - key: deployment.environment.name
         value: example
         action: upsert
-  batch: {}
 
 exporters:
   debug:
@@ -32,10 +31,13 @@ exporters:
   #   endpoint: https://api.honeycomb.io
   #   headers:
   #     x-honeycomb-team: ${env:HONEYCOMB_API_KEY}
+  #   # Batch in the exporter. The `batch` processor is deprecated (it is still in this build, and warns on start).
+  #   sending_queue:
+  #     batch: {}
 
 service:
   pipelines:
     traces:
       receivers: [nrobserver]
-      processors: [memory_limiter, resource, batch]
+      processors: [memory_limiter, resource]
       exporters: [debug]

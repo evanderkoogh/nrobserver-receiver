@@ -16,11 +16,13 @@ New Relic agent --(HTTPS, as today)--> New Relic collector   (metrics, errors, l
 Only the **spans** move. The agent keeps talking to New Relic for everything else, exactly as it does now, because
 the trace observer host is a separate setting from the collector host.
 
-## Try it in two minutes (no agent needed)
+## Try it (no agent needed)
 
-You need Go 1.27 and `openssl`.
+You need Go 1.27.2 or newer (`go.mod` says `go 1.27.2`) and `openssl`. The build takes about a minute and a half and
+writes a 70 MB binary. Run everything from the root of a checkout of this repo:
 
 ```bash
+git clone https://github.com/evanderkoogh/nrobserver-receiver && cd nrobserver-receiver
 go install go.opentelemetry.io/collector/cmd/builder@v0.167.0     # the Collector builder (this exact version)
 scripts/build-collector.sh                                        # writes build/otelcol-nrobserver
 scripts/make-test-cert.sh                                         # a self-signed cert for localhost
@@ -42,8 +44,12 @@ spans in `testdata/` were recorded from real agents.
 that throws) under the real New Relic PHP agent, with its trace observer pointed at the receiver. The app has **no New
 Relic calls**: the service name comes from the `auto_prepend_file` hook.
 
-You need PHP 8 with `pdo_sqlite` and `curl`, plus `curl` and `tar` (the script downloads New Relic's PHP agent), and the
-receiver running as above.
+You need `php` 8 with the `pdo`, `pdo_sqlite` and `curl` extensions, plus `curl`, `tar`, `python3` (for the stand-in
+collector) and `openssl` (for the test certificate). On Debian that is
+`apt install php-cli php-curl php-sqlite3 python3 openssl`. The script downloads New Relic's PHP agent (about 130 MB
+unpacked, into `examples/php/.work/`, which is git-ignored) and needs a build of it for your PHP's API version
+(PHP 8.4 on x64 was tried; it picks the file by name, so another PHP or arm64 may find none). The receiver must be
+running, as in the quick start.
 
 ```bash
 # the receiver, as in the quick start (certs/ and build/ exist)
@@ -54,16 +60,22 @@ examples/php/run.sh                                    # no licence key: a stand
 NEW_RELIC_LICENSE_KEY=<your key> examples/php/run.sh   # a licence key: your account; only the spans go to the receiver
 ```
 
-The script picks the mode from whether `NEW_RELIC_LICENSE_KEY` is set and prints which one it chose (`FAKE_COLLECTOR=1`
-forces the stand-in even with a key set). The PHP agent has to complete a handshake with a collector before it sends
+The script sends load for 20 seconds and stops (`DURATION=60` for longer), using ports 5003 (the app) and 8443 (the
+stand-in collector). It picks the mode from whether `NEW_RELIC_LICENSE_KEY` is set and prints which one it chose
+(`FAKE_COLLECTOR=1` forces the stand-in even with a key set). Other settings: `OBSERVER_HOST` and `OBSERVER_PORT` (where
+the receiver is, default 127.0.0.1:4443), `APP_NAME`, `NR_PHP_VERSION` and `WORK_DIR`. Rerunning is safe: it stops any
+New Relic daemon left over from an earlier run. The PHP agent has to complete a handshake with a collector before it sends
 anything, including the spans to the receiver, and it has no offline mode. With no key the script therefore starts
 [`fake_collector.py`](examples/php/fake_collector.py), a small stand-in for **New Relic's** agent collector (not the
 OpenTelemetry Collector): it answers the handshake with the minimum the agent accepts and stores nothing.
 
-In a run with the stand-in collector (one 12 second run, PHP 8.4, agent 12.15.0.45) the Collector printed 186 spans
-under `service.name` `nrobserver-php-example`, with `db.system.name` `sqlite`, `http.response.status_code` 200 and 30
-error spans carrying an `exception` event. With a licence key the script reaches New Relic's real collector (a made-up key got `401 Authentication failure`), but a
+What to expect: roughly 15 spans a second under `service.name` `nrobserver-php-example` (a 20 second run gave 320 spans,
+PHP 8.4, agent 12.15.0.45), with `db.system.name` `sqlite`, `http.response.status_code` 200, and error spans from the
+route that throws, each carrying an `exception` event. With a licence key the script reaches New Relic's real collector (a made-up key got `401 Authentication failure`), but a
 run with a valid key has **not** been done.
+
+If no spans arrive, read `examples/php/.work/daemon.log`: it is the only place a connection or certificate error shows
+up (for example `x509: certificate signed by unknown authority`). `examples/php/.work/agent.log` has the agent's side.
 
 The PHP daemon dials the receiver itself and trusts only the system certificate store, so for the self-signed test
 certificate the script sets `SSL_CERT_FILE` to `certs/tls.crt` (checked: without it the daemon cannot connect and no
@@ -79,11 +91,15 @@ has it.
 
 | | |
 |---|---|
-| processors | `batch`, `memory_limiter`, `resource`, `attributes`, `transform` |
+| processors | `memory_limiter`, `resource`, `attributes`, `transform`, `batch` (deprecated) |
 | exporters | `otlp_grpc`, `otlp_http`, `debug`, `file` |
 
-No connectors, extensions or other receivers. [`examples/collector.yaml`](examples/collector.yaml) uses `memory_limiter`,
-`resource` and `batch`. Add components by editing [`builder-config.yaml`](builder-config.yaml) (one `gomod:` line per
+The `batch` processor is deprecated in 0.167.0 and logs a warning on start if a pipeline uses it. Batch in the exporter
+instead (`sending_queue: batch: {}` on `otlp_http`, as the commented block in the example config shows); the processor is
+left in the build only for pipelines that still need it.
+
+No connectors, extensions or other receivers. [`examples/collector.yaml`](examples/collector.yaml) uses `memory_limiter`
+and `resource`. Add components by editing [`builder-config.yaml`](builder-config.yaml) (one `gomod:` line per
 component) and running the script again. The script needs the Collector builder at exactly v0.167.0 and says so if it
 finds another:
 
@@ -91,26 +107,38 @@ finds another:
 go install go.opentelemetry.io/collector/cmd/builder@v0.167.0
 ```
 
-**2. Add the receiver to your own builder config.** If you already build a Collector with `ocb`, add this to the
-`receivers:` list of your manifest:
+**2. Add the receiver to your own builder config.** If you already build a Collector with `ocb`, add the first entry
+under `receivers:` in your manifest. A complete, working manifest looks like this (builder v0.167.0):
 
 ```yaml
+dist:
+  name: my-collector
+  output_path: ./_build
+  version: 0.167.0
+
 receivers:
   - gomod: github.com/evanderkoogh/nrobserver-receiver v0.0.0
     import: github.com/evanderkoogh/nrobserver-receiver
     name: nrobserverreceiver
     path: /path/to/a/checkout/of/this/repo      # until it is tagged, point at a checkout
+  - gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v1.73.0
+
+processors:
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsamplingprocessor v0.167.0
+
+exporters:
+  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.167.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.167.0
 ```
 
-then run `builder --config your-manifest.yaml`. This works: a manifest with the OTLP receiver, `nrobserver`, the batch
-and `tail_sampling` processors and the debug exporter built into a 66 MB Collector that lists all of them (checked at
-0.167.0). The `import:` and `name:` lines are needed: the module path ends in `nrobserver-receiver`, which is not a
+then `builder --config your-manifest.yaml`, then `cd _build && go build -o my-collector .`. That manifest builds a
+67 MB Collector that lists `nrobserver` and `otlp` under receivers, `tail_sampling`, `debug` and `otlp_http`. The `import:` and `name:` lines are needed: the module path ends in `nrobserver-receiver`, which is not a
 valid Go package name, so the builder cannot pick one itself.
 
 **Versions.** This repo is written and tested against Collector **0.167.0** (the current release). Use the same builder
 version, and the same version for the other components, with one trap: not every module has a `v0.167.0`. Some moved
 to a stable `v1.x` tag in the same release, and the builder fails with "unknown revision" if you write `v0.167.0` for
-them. In this repo's [`builder-config.yaml`](builder-config.yaml) `transformprocessor` is `v1.6.0`; in the example
+them. In this repo's [`builder-config.yaml`](builder-config.yaml) `transformprocessor` is `v1.6.0`; in the manifest
 above `otlpreceiver` is `v1.73.0`. The versions each component should use are in the
 [contrib manifest](https://github.com/open-telemetry/opentelemetry-collector-releases/blob/main/distributions/otelcol-contrib/manifest.yaml)
 for the same release. Building the receiver into a different Collector version is **untested**.

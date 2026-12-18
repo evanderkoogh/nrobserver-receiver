@@ -41,9 +41,10 @@ if [ ! -d "$work/newrelic-php5-$VERSION-linux" ]; then
   tar -xzf "$work/$tarball" -C "$work"
 fi
 nr=$work/newrelic-php5-$VERSION-linux
-api=$(php -r 'echo PHP_EXTENSION_DIR;' | xargs basename)          # e.g. 20240924
+api=$(php -r 'echo PHP_EXTENSION_DIR;' | xargs basename)          # e.g. 20240924 (Debian names it by API number)
+case $api in 20[0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "PHP's extension directory is '$api', not an API number like 20240924; set NR_EXT=/path/to/newrelic-<api>.so" >&2; [ -n "${NR_EXT:-}" ] || exit 1 ;; esac
 zts=$(php -r 'echo PHP_ZTS ? "-zts" : "";')
-ext=$nr/agent/$arch/newrelic-$api$zts.so
+ext=${NR_EXT:-$nr/agent/$arch/newrelic-$api$zts.so}
 [ -f "$ext" ] || { echo "no agent build for PHP API $api$zts in $nr/agent/$arch"; ls "$nr/agent/$arch"; exit 1; }
 
 fake=
@@ -61,11 +62,23 @@ fi
 # certificate is not one, so trust it for this run. With a real certificate on the receiver, leave this unset.
 if [ -z "${SSL_CERT_FILE:-}" ] && [ -f "$root/certs/tls.crt" ] && [ "$OBSERVER_HOST" = 127.0.0.1 ]; then export SSL_CERT_FILE="$root/certs/tls.crt"; fi
 sock=$work/nr.sock
+# A daemon from an earlier run (for example one that was Ctrl-C'd) would hold the socket and ignore this run's agent.
+if [ -S "$sock" ] && pgrep -f "newrelic-daemon.*$sock" >/dev/null 2>&1; then
+  echo "a New Relic daemon from an earlier run is still using $sock; stopping it" >&2
+  pkill -9 -f "newrelic-daemon.*$sock" || true
+  sleep 1
+fi
 rm -f "$sock"
 "$nr/daemon/newrelic-daemon.$arch" -f --address "$sock" --logfile "$work/daemon.log" --pidfile "$work/daemon.pid" ${daemon_args[@]+"${daemon_args[@]}"} >"$work/daemon.out" 2>&1 &
 daemon=$!
 web=
-trap 'kill $web $daemon $fake 2>/dev/null || true' EXIT
+# The New Relic daemon ignores SIGTERM, so stop it with SIGKILL: a daemon left over from this run would still hold
+# the socket the next run deletes, and the next run would send nothing.
+cleanup() {
+  kill $web $fake 2>/dev/null || true
+  kill -9 $daemon 2>/dev/null || true
+}
+trap cleanup EXIT
 sleep 2
 
 cat > "$work/php.ini" <<INI
@@ -84,7 +97,11 @@ newrelic.infinite_tracing.trace_observer.host="$OBSERVER_HOST"
 newrelic.infinite_tracing.trace_observer.port=$OBSERVER_PORT
 INI
 
-PHP_CLI_SERVER_WORKERS=4 php -n -d extension=pdo -d extension=pdo_sqlite -d extension=curl -c "$work/php.ini" \
+# The server runs with -n (no system ini), so load the extensions the app needs. Where PHP has one built in, loading it
+# again would fail, so only the missing ones are named.
+exts=()
+for e in pdo pdo_sqlite curl; do php -n -r "exit(extension_loaded('$e') ? 0 : 1);" || exts+=(-d "extension=$e"); done
+PHP_CLI_SERVER_WORKERS=4 php -n ${exts[@]+"${exts[@]}"} -c "$work/php.ini" \
   -S 127.0.0.1:5003 -t "$here/app" >"$work/app.log" 2>&1 &
 web=$!
 sleep 3

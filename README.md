@@ -21,7 +21,7 @@ the trace observer host is a separate setting from the collector host.
 You need Go 1.27 and `openssl`.
 
 ```bash
-go install go.opentelemetry.io/collector/cmd/builder@v0.162.0     # the Collector builder (this exact version)
+go install go.opentelemetry.io/collector/cmd/builder@v0.167.0     # the Collector builder (this exact version)
 scripts/build-collector.sh                                        # writes build/otelcol-nrobserver
 scripts/make-test-cert.sh                                         # a self-signed cert for localhost
 
@@ -75,20 +75,20 @@ The receiver is compiled into a Collector, so it cannot be dropped into an exist
 has it.
 
 **1. Use this repo's build** (the quick start). `scripts/build-collector.sh` writes `build/otelcol-nrobserver`
-(about 61 MB, Collector 0.162.0). It contains the `nrobserver` receiver and:
+(about 71 MB, Collector 0.167.0). It contains the `nrobserver` receiver and:
 
 | | |
 |---|---|
 | processors | `batch`, `memory_limiter`, `resource`, `attributes`, `transform` |
-| exporters | `otlp` (gRPC), `otlphttp`, `debug`, `file` |
+| exporters | `otlp_grpc`, `otlp_http`, `debug`, `file` |
 
 No connectors, extensions or other receivers. [`examples/collector.yaml`](examples/collector.yaml) uses `memory_limiter`,
 `resource` and `batch`. Add components by editing [`builder-config.yaml`](builder-config.yaml) (one `gomod:` line per
-component, same version) and running the script again. The script needs the Collector builder at exactly v0.162.0 and
-says so if it finds another:
+component) and running the script again. The script needs the Collector builder at exactly v0.167.0 and says so if it
+finds another:
 
 ```bash
-go install go.opentelemetry.io/collector/cmd/builder@v0.162.0
+go install go.opentelemetry.io/collector/cmd/builder@v0.167.0
 ```
 
 **2. Add the receiver to your own builder config.** If you already build a Collector with `ocb`, add this to the
@@ -103,21 +103,22 @@ receivers:
 ```
 
 then run `builder --config your-manifest.yaml`. This works: a manifest with the OTLP receiver, `nrobserver`, the batch
-and `tail_sampling` processors and the debug exporter, all at 0.162.0, built into a 57 MB Collector that lists all of
-them. The `import:` and `name:` lines are needed: the module path ends in
-`nrobserver-receiver`, which is not a valid Go package name, so the builder cannot pick one itself.
+and `tail_sampling` processors and the debug exporter built into a 66 MB Collector that lists all of them (checked at
+0.167.0). The `import:` and `name:` lines are needed: the module path ends in `nrobserver-receiver`, which is not a
+valid Go package name, so the builder cannot pick one itself.
 
-Version: **match your builder and the other components to 0.162.0**, the version this repo is written and tested
-against. Building it into a newer Collector (the current contrib release is
-0.167) is **untested**: the module compiles against the 0.162 API, and the Collector's component API changes between
-versions.
-
-**Starting from the contrib distribution.** The usual route is the
+**Versions.** This repo is written and tested against Collector **0.167.0** (the current release). Use the same builder
+version, and the same version for the other components, with one trap: not every module has a `v0.167.0`. Some moved
+to a stable `v1.x` tag in the same release, and the builder fails with "unknown revision" if you write `v0.167.0` for
+them. In this repo's [`builder-config.yaml`](builder-config.yaml) `transformprocessor` is `v1.6.0`; in the example
+above `otlpreceiver` is `v1.73.0`. The versions each component should use are in the
 [contrib manifest](https://github.com/open-telemetry/opentelemetry-collector-releases/blob/main/distributions/otelcol-contrib/manifest.yaml)
-with the receiver added as above, but this is **untested**. The full manifest has about 250 components, so it needs a
-lot of memory to compile (a 4 CPU machine ran out), and its `obi` component needs a source download step that only the
-releases repository has, so remove that line. Use the manifest for 0.162.0 rather than the latest. A smaller manifest
-that lists only the components you use, as in the example above, builds fine.
+for the same release. Building the receiver into a different Collector version is **untested**.
+
+**Starting from the contrib distribution.** The usual route is that manifest with the receiver added as above, but this
+is **untested**. It has about 250 components, so it needs a lot of memory to compile (a 4 CPU machine ran out), and its
+`obi` component needs a source download step that only the releases repository has, so remove that line. A smaller
+manifest that lists only the components you use, as in the example above, builds fine.
 
 ## Point a New Relic agent at it
 
@@ -140,30 +141,65 @@ Relic itself no longer receives spans from that agent, unless you forward them (
 ## Naming the service
 
 A span from a New Relic agent does not say which application sent it: the application name, host and entity ID travel
-on the agent's separate connection to New Relic, which this receiver never sees. So the application has to name
-itself, with a **custom attribute on the entry span of every transaction**:
+on the agent's separate connection to New Relic, which this receiver never sees. So **your application has to name
+itself**, with a custom attribute called `service` on its transaction. Without it every span comes out as `unnamed`
+(the `service_name` setting).
 
+The agent puts the attribute on the transaction's entry span. The receiver reads it there, gives every span of that
+process the `service.name` it holds, removes the attribute, and remembers the name by the agent's run token.
+
+- **At least one tagged entry span per agent run is the minimum.** Until the first one arrives, a run's spans wait up to
+  `transaction_wait` (5 s) and then go out under `service_name`.
+- **Tag every transaction, if you can.** Then the name is known from the first request and survives an agent reconnect
+  (which issues a new run token) or a receiver restart.
+- **Every service in a distributed trace must tag its own entry span.** The attribute names only the service of its own
+  process; a downstream service that sets nothing falls back to `service_name`.
+- The agents' own configuration cannot do it: `labels` and similar settings go to New Relic's collector and never reach
+  this stream.
+
+### Add it to your application
+
+Pick your agent. In each case the name is **your service's name**; the hooks below read it from the agent's own
+`app_name` setting (`entity.name`), so you do not type it twice. That value is empty until the agent has connected, so a
+process's first requests may be named by `service_name` instead.
+
+**PHP**: no application change. Point `auto_prepend_file` in `php.ini` at
+[`hooks/nr_service_prepend.php`](hooks/nr_service_prepend.php), which calls `newrelic_add_custom_parameter` before every
+request. This is what [`examples/php`](examples/php) does (see its `run.sh`: `auto_prepend_file=.../nr_service_prepend.php`);
+the example app itself contains no New Relic calls. `auto_prepend_file` is per directory or per FPM pool, so a host with
+several applications needs it set for each.
+
+```php
+// hooks/nr_service_prepend.php, the whole hook
+$md = newrelic_get_linking_metadata();
+if (!empty($md['entity.name'])) { newrelic_add_custom_parameter('service', $md['entity.name']); }
 ```
-service  =  "checkout"
+
+**Python (Flask)**: load [`hooks/nr_service_hook.py`](hooks/nr_service_hook.py) in the same process as the agent, for
+example `import nr_service_hook` in your entry file after the agent initialises. It wraps Flask's request dispatch and
+calls `newrelic.agent.add_custom_attribute('service', ...)` for each request. Another framework needs its own wrap point
+(for Django or FastAPI, wrap their request handler the same way); **only Flask was tried**, and only by importing the
+module next to the agent at start-up, not through `sitecustomize` or the agent's own import hooks.
+
+```python
+# or, without the hook: one line wherever you handle a request
+import newrelic.agent
+newrelic.agent.add_custom_attribute("service", "checkout")
 ```
 
-The receiver reads it from the transaction's entry span, gives every span of that process the `service.name`
-`checkout`, and removes the attribute. **At least one tagged entry span per agent run is the minimum**, because the
-receiver remembers the name by the agent's run token; **every transaction is what to ask for**, so the name is known
-from the first request and survives a reconnect or a receiver restart. Every service in a distributed trace must tag
-its own entry span: the attribute names only the service of its own process.
+**Go**: one line in the middleware around your routes (the agent has no hook that runs for every transaction). Tried
+inside the handlers of a test app, not in a shared middleware:
 
-How to set it without editing every route (none of these is a great option; each is a deployment change):
+```go
+txn := newrelic.FromContext(r.Context())
+txn.AddAttribute("service", "checkout")
+```
 
-| Agent | How | Tried |
-|---|---|---|
-| Python | wrap the framework's dispatch: [`hooks/nr_service_hook.py`](hooks/nr_service_hook.py) (Flask) | run, Flask only |
-| PHP | php.ini `auto_prepend_file=` [`hooks/nr_service_prepend.php`](hooks/nr_service_prepend.php) | run |
-| Go | one line in the middleware around each route: `txn.AddAttribute("service", "checkout")` | run |
-| Ruby, Node, Java, .NET | the attribute API exists in each | **not tried** |
+**Ruby, Node, Java, .NET**: each agent has a custom attribute call (`add_custom_attributes`, `addCustomAttribute`,
+`NewRelic.addCustomParameter`, ...). I did not try any of them, so I cannot say the attribute lands on the entry span
+there.
 
-Both hooks read the name from the agent's own config (`entity.name`, the `app_name`), so it is not typed twice. Until
-the agent has connected that value is empty, so a process's first requests may go out under `service_name`.
+None of these is a great option: each is a change to how you deploy or to your code.
 
 ## What it produces
 

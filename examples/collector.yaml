@@ -28,7 +28,7 @@ processors:
 exporters:
   debug:
     verbosity: detailed
-  # otlphttp:
+  # otlp_http:
   #   endpoint: https://api.honeycomb.io
   #   headers:
   #     x-honeycomb-team: ${env:HONEYCOMB_API_KEY}

@@ -98,8 +98,8 @@ type sender interface {
 	Send(*nrtrace.RecordStatus) error
 }
 
-// pending holds the spans of one transaction until its entry span arrives (it carries the service attribute, and in
-// the Go and PHP agents it is sent after its children).
+// pending holds the spans of one transaction until its run has a name, i.e. until a span carrying the service
+// attribute arrives. That is usually the entry span, which the Go and PHP agents send after its children.
 type pending struct {
 	spans []*nrtrace.Span
 	since time.Time
@@ -155,7 +155,7 @@ func (o *observer) serve(ctx context.Context, out sender, recv func() ([]*nrtrac
 		}
 		delete(held, tx)
 	}
-	// A transaction whose entry span never came goes out under its run's name, else the fallback.
+	// A transaction whose run is still unnamed after TransactionWait goes out under the fallback.
 	expire := func(now time.Time, all bool) {
 		for tx, p := range held {
 			if all || now.Sub(p.since) >= o.cfg.TransactionWait {
@@ -203,32 +203,24 @@ func (o *observer) serve(ctx context.Context, out sender, recv func() ([]*nrtrac
 			for _, s := range m.spans {
 				tx := strIntrinsic(s.GetIntrinsics(), "transactionId")
 				now := time.Now()
-				if _, entry := s.GetIntrinsics()["nr.entryPoint"]; entry && tx != "" {
-					// The entry span carries the attribute. It names the run (for every later span, held or
-					// not) and, held spans first, its own transaction.
-					name := serviceFromSpan(s, o.cfg.ServiceAttribute)
-					if name != "" {
+				// The first span of a run that carries the service attribute, on any span, names the run. Later
+				// values are ignored: one name per run.
+				if name := serviceFromSpan(s, o.cfg.ServiceAttribute); name != "" {
+					if _, known := o.runs.get(key, now); !known {
 						o.runs.set(key, name, now)
-					} else if cached, ok := o.runs.get(key, now); ok {
-						name = cached
-					} else {
+					}
+				}
+				name, named := o.runs.get(key, now)
+				if tx == "" {
+					if !named {
 						name = o.cfg.ServiceName
 					}
+					add(name, s)
+					continue
+				}
+				if named {
+					// The run's name is known: this span, and any of its transaction held earlier, go out now.
 					if h, ok := held[tx]; ok {
-						h.spans = append(h.spans, s)
-					} else {
-						held[tx] = &pending{spans: []*nrtrace.Span{s}, since: now}
-					}
-					release(tx, name)
-					continue
-				}
-				if tx == "" {
-					add(o.cfg.ServiceName, s)
-					continue
-				}
-				// Not the entry span: the run's name is known from an earlier transaction, so no waiting.
-				if name, ok := o.runs.get(key, now); ok {
-					if h, ok := held[tx]; ok { // its siblings arrived before the name was known
 						h.spans = append(h.spans, s)
 						release(tx, name)
 					} else {
@@ -236,6 +228,8 @@ func (o *observer) serve(ctx context.Context, out sender, recv func() ([]*nrtrac
 					}
 					continue
 				}
+				// Not named yet: hold the transaction's spans until a span with the attribute arrives (the entry
+				// span arrives last in Go and PHP), or transaction_wait passes.
 				if h, ok := held[tx]; ok {
 					h.spans = append(h.spans, s)
 				} else {
@@ -294,7 +288,7 @@ func (s *spanSink) add(in *nrtrace.Span) bool {
 	return true
 }
 
-// serviceFromSpan reads the service attribute from the entry span. The agent puts a custom attribute in user_attributes
+// serviceFromSpan reads the service attribute from a span. The agent puts a custom attribute in user_attributes
 // (Python, PHP, Go checked); an agent attribute of the same name is accepted too.
 func serviceFromSpan(s *nrtrace.Span, attr string) string {
 	if attr == "" {

@@ -140,66 +140,57 @@ Relic itself no longer receives spans from that agent, unless you forward them (
 
 ## Naming the service
 
-A span from a New Relic agent does not say which application sent it: the application name, host and entity ID travel
-on the agent's separate connection to New Relic, which this receiver never sees. So **your application has to name
-itself**, with a custom attribute called `service` on its transaction. Without it every span comes out as `unnamed`
-(the `service_name` setting).
+A span from a New Relic agent does not say which application sent it, so **your application has to name itself**, with
+a custom attribute called `service` (the `service_attribute` setting) on a span. Without it every span comes out as
+`unnamed` (the `service_name` setting).
 
-The agent puts the attribute on the transaction's entry span. The receiver reads it there, gives every span of that
-process the `service.name` it holds, removes the attribute, and remembers the name by the agent's run token.
+**How the receiver uses it.** It takes the **first** `service` value it sees on any span of an agent run, uses that as
+the `service.name` for every span of the run, and ignores later values. It removes the attribute from the span. A run
+is one agent process, identified by the agent's run token, so a process has one service name.
 
-- **At least one tagged entry span per agent run is the minimum.** Until the first one arrives, a run's spans wait up to
-  `transaction_wait` (5 s) and then go out under `service_name`.
-- **Tag every transaction, if you can.** Then the name is known from the first request and survives an agent reconnect
-  (which issues a new run token) or a receiver restart.
-- **Every service in a distributed trace must tag its own entry span.** The attribute names only the service of its own
-  process; a downstream service that sets nothing falls back to `service_name`.
-- The agents' own configuration cannot do it: `labels` and similar settings go to New Relic's collector and never reach
-  this stream.
+**Where to set it.** Set it somewhere that is sent frequently, such as middleware that runs on every HTTP request, so the
+name arrives with the first spans. Until a run's first tagged span arrives, its spans are held for up to
+`transaction_wait` (5 s) and then sent under `service_name`. A name set only on a rarely used code path leaves a run
+unnamed until that path runs, and an agent reconnect (which starts a new run) or a receiver restart starts the wait
+again. Every service in a distributed trace must set its own, since a name applies to its own process only.
 
 ### Add it to your application
 
-Pick your agent. In each case the name is **your service's name**; the hooks below read it from the agent's own
-`app_name` setting (`entity.name`), so you do not type it twice. That value is empty until the agent has connected, so a
-process's first requests may be named by `service_name` instead.
+In each case use your service's name. The PHP and Python hooks below read it from the agent's own `app_name`
+(`entity.name`), so you do not type it twice; that value is empty until the agent has connected, so a process's first
+requests may be named by `service_name` instead.
 
 **PHP**: no application change. Point `auto_prepend_file` in `php.ini` at
-[`hooks/nr_service_prepend.php`](hooks/nr_service_prepend.php), which calls `newrelic_add_custom_parameter` before every
-request. This is what [`examples/php`](examples/php) does (see its `run.sh`: `auto_prepend_file=.../nr_service_prepend.php`);
-the example app itself contains no New Relic calls. `auto_prepend_file` is per directory or per FPM pool, so a host with
-several applications needs it set for each.
+[`hooks/nr_service_prepend.php`](hooks/nr_service_prepend.php), which runs before every request. This is what
+[`examples/php`](examples/php) does; the example app itself has no New Relic calls. `auto_prepend_file` is per directory
+or per FPM pool, so a host with several applications needs it set for each.
 
 ```php
-// hooks/nr_service_prepend.php, the whole hook
 $md = newrelic_get_linking_metadata();
 if (!empty($md['entity.name'])) { newrelic_add_custom_parameter('service', $md['entity.name']); }
 ```
 
-**Python (Flask)**: load [`hooks/nr_service_hook.py`](hooks/nr_service_hook.py) in the same process as the agent, for
-example `import nr_service_hook` in your entry file after the agent initialises. It wraps Flask's request dispatch and
-calls `newrelic.agent.add_custom_attribute('service', ...)` for each request. Another framework needs its own wrap point
-(for Django or FastAPI, wrap their request handler the same way); **only Flask was tried**, and only by importing the
-module next to the agent at start-up, not through `sitecustomize` or the agent's own import hooks.
+**Python**: in middleware or a request hook:
 
 ```python
-# or, without the hook: one line wherever you handle a request
 import newrelic.agent
 newrelic.agent.add_custom_attribute("service", "checkout")
 ```
 
-**Go**: one line in the middleware around your routes (the agent has no hook that runs for every transaction). Tried
-inside the handlers of a test app, not in a shared middleware:
+[`hooks/nr_service_hook.py`](hooks/nr_service_hook.py) does this for Flask by wrapping its request dispatch, loaded next
+to the agent.
+
+**Go**: in middleware around your routes:
 
 ```go
-txn := newrelic.FromContext(r.Context())
-txn.AddAttribute("service", "checkout")
+newrelic.FromContext(r.Context()).AddAttribute("service", "checkout")
 ```
 
 **Ruby, Node, Java, .NET**: each agent has a custom attribute call (`add_custom_attributes`, `addCustomAttribute`,
-`NewRelic.addCustomParameter`, ...). I did not try any of them, so I cannot say the attribute lands on the entry span
-there.
+`NewRelic.addCustomParameter`, ...). Use it the same way.
 
-None of these is a great option: each is a change to how you deploy or to your code.
+The agents' own configuration cannot do this: `labels` and similar settings go to New Relic's collector and never reach
+this stream.
 
 ## What it produces
 
@@ -236,9 +227,9 @@ use those.
   lose them for those services. Metrics, errors and logs are unaffected.
 
 **Limits**
-- One service per agent process (the name is cached per agent run).
+- One service per agent process: the first name wins (see above).
 - No host name, entity GUID or New Relic `app_name` on the spans: the agents do not send them on this stream.
-- A run's first spans wait up to `transaction_wait` (5 s) for an entry span, then go out under `service_name`.
+- A run's first spans wait up to `transaction_wait` (5 s) for a span that carries the service name, then go out under `service_name`.
 - The agent may need the terms of your New Relic agreement checked: the PHP agent's own documentation describes
   overriding its collector host as something to do on New Relic support's instruction. The trace observer host is a
   documented, separate setting.
@@ -251,9 +242,9 @@ receivers:
     endpoint: 0.0.0.0:4443
     cert_file: /certs/tls.crt
     key_file: /certs/tls.key
-    service_attribute: service   # the custom attribute that names the service
+    service_attribute: service   # the custom attribute that names the service; the first value per run wins
     service_name: unnamed        # fallback
-    transaction_wait: 5s         # how long a run's first spans wait for an entry span
+    transaction_wait: 5s         # how long a run's first spans wait for a tagged span
     run_ttl: 1h                  # how long a run's service name is remembered after its last span
     max_runs: 10000              # bound on remembered runs, least recently used first
     prefix: newrelic.            # prefix for New Relic fields with no OpenTelemetry equivalent

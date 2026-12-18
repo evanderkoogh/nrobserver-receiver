@@ -405,3 +405,49 @@ func TestEntrySpanWithoutTheAttributeUsesTheRunsName(t *testing.T) {
 	tds = sink.AllTraces()
 	require.Equal(t, "checkout", serviceOf(tds[len(tds)-1]), "the fallback was not cached as the run's name")
 }
+
+func tagAllSpans(spans []*nrtrace.Span, service string) {
+	for _, s := range spans {
+		if s.UserAttributes == nil {
+			s.UserAttributes = map[string]*nrtrace.AttributeValue{}
+		}
+		s.UserAttributes["service"] = &nrtrace.AttributeValue{Value: &nrtrace.AttributeValue_StringValue{StringValue: service}}
+	}
+}
+
+func TestTheFirstServiceNameOfARunWinsAndLaterOnesAreIgnored(t *testing.T) {
+	c, sink := start(t)
+	first := load(t, "go-spans.json")
+	tagAllSpans(first, "payments")
+	sendRun(t, c, "run-A", first)
+	require.Eventually(t, func() bool { return len(all(sink)) == len(first) }, 3*time.Second, 20*time.Millisecond)
+
+	// the same run later reports a different name: ignored
+	later := load(t, "go-spans.json")
+	for _, s := range later {
+		s.Intrinsics["transactionId"] = &nrtrace.AttributeValue{Value: &nrtrace.AttributeValue_StringValue{StringValue: "ffffffffffffffff"}}
+	}
+	tagAllSpans(later, "billing")
+	sendRun(t, c, "run-A", later)
+	require.Eventually(t, func() bool { return len(all(sink)) == len(first)+len(later) }, 3*time.Second, 20*time.Millisecond)
+	for _, td := range sink.AllTraces() {
+		require.Equal(t, "payments", serviceOf(td))
+	}
+}
+
+func TestTheAttributeOnAnySpanNamesTheRunNotOnlyTheEntrySpan(t *testing.T) {
+	c, sink := start(t)
+	in := load(t, "go-spans.json")
+	// only a child span (the datastore span) carries the name; the entry span has none
+	for _, s := range in {
+		if _, entry := s.Intrinsics["nr.entryPoint"]; !entry {
+			tagAllSpans([]*nrtrace.Span{s}, "inventory")
+			break
+		}
+	}
+	sendRun(t, c, "run-B", in)
+	require.Eventually(t, func() bool { return len(all(sink)) == len(in) }, 3*time.Second, 20*time.Millisecond)
+	for _, td := range sink.AllTraces() {
+		require.Equal(t, "inventory", serviceOf(td))
+	}
+}

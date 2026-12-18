@@ -36,6 +36,34 @@ go run ./cmd/smoke 127.0.0.1:4443 certs/tls.crt
 The Collector prints three traces, one per agent, with `service.name` `demo-python`, `demo-go` and `demo-php`. The
 spans in `testdata/` were recorded from real agents.
 
+## Try it with a real PHP agent
+
+[`examples/php/`](examples/php) runs a small PHP app (a database query, a call to a second route of itself, and a route
+that throws) under the real New Relic PHP agent, with its trace observer pointed at the receiver. The app has **no New
+Relic calls**: the service name comes from the `auto_prepend_file` hook.
+
+You need PHP 8 with `pdo_sqlite` and `curl`, plus `curl` and `tar` (the script downloads New Relic's PHP agent), and the
+receiver running as above.
+
+```bash
+# the receiver, as in the quick start (certs/ and build/ exist)
+build/otelcol-nrobserver --config /tmp/collector.yaml
+
+# no New Relic account: a stand-in collector answers the agent's handshake and sends nothing anywhere
+FAKE_COLLECTOR=1 examples/php/run.sh
+
+# with a real New Relic account: the agent talks to New Relic as normal; only its spans go to the receiver
+NEW_RELIC_LICENSE_KEY=<your key> examples/php/run.sh
+```
+
+In a run with the stand-in collector (one 12 second run, PHP 8.4, agent 12.15.0.45) the Collector printed 186 spans
+under `service.name` `nrobserver-php-example`, with `db.system.name` `sqlite`, `http.response.status_code` 200 and 30
+error spans carrying an `exception` event. The run with a real New Relic licence key has **not** been done.
+
+The PHP daemon dials the receiver itself and trusts only the system certificate store, so for the self-signed test
+certificate the script sets `SSL_CERT_FILE` to `certs/tls.crt` (checked: without it the daemon cannot connect and no
+spans arrive). With a real certificate on the receiver, nothing needs setting.
+
 ## Point a New Relic agent at it
 
 Set the agent's trace observer host and port to the receiver. Leave everything else as it is.
@@ -149,6 +177,7 @@ receivers:
 | `internal/nrtrace/` | the trace observer gRPC service, generated from `v1.proto` (copied from `newrelic/go-agent`, Apache-2.0) |
 | `testdata/` | spans recorded from real PHP, Python and Go agents |
 | `cmd/smoke/` | streams the recorded spans to a running receiver |
+| `examples/php/` | a PHP app, a script that runs it under the real PHP agent, and a stand-in New Relic collector |
 | `hooks/` | per-request hooks that name the service |
 
 `go test ./...` runs the unit tests, which use the recorded spans.
